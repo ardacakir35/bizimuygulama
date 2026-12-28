@@ -24,13 +24,14 @@ button,input{font:inherit;color:inherit;border-radius:1rem;border:2px solid var(
 button{font-weight:700;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--tilki)}
 .duygu{display:grid;gap:.6rem}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1.25rem}
+nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;margin-top:1.25rem}
 [aria-pressed=true]{background:var(--yazi);color:var(--bg)}
 form{display:grid;gap:.5rem}input{width:100%;min-width:0}
 ul{list-style:none;padding:0;text-align:left}
 li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;margin-bottom:.5rem;overflow-wrap:anywhere}
 #durum{min-height:3rem}
 [hidden]{display:none!important}
+label{display:block}
 .renkler{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
 .renkler label{display:flex;gap:.5rem;align-items:center;font-weight:700}
 #ozel{width:3.5rem;height:3rem;padding:.25rem}
@@ -39,7 +40,13 @@ li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;margi
 <body>
 <main>
 <h1>Tatlı Domuzcuk ve Kurnaz Tilki</h1>
-<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Ortak notlar</button></nav>
+<form id="giris" hidden><h2>Giriş yap</h2>
+<input id="eposta" type="email" placeholder="E-posta" autocomplete="username" required>
+<input id="sifre" type="password" placeholder="Şifre" autocomplete="current-password" required>
+<button>Giriş yap</button></form>
+<p id="hata" role="alert"></p>
+<div id="uyg" hidden>
+<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button></nav>
 
 <section id="biz">
 <div class="cift"><span>🐷</span><div><div class="sayi" id="gun"></div>gündür birlikteyiz</div><span>🦊</span></div>
@@ -72,7 +79,19 @@ li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;margi
 </form>
 <ul id="liste"></ul>
 </section>
+<section id="regl" hidden>
+<h2>Regl takvimi</h2>
+<p class="kart" id="tahmin"></p>
+<form id="rform">
+<label>Başladığı gün <input id="bas" type="date" required></label>
+<label>Bittiği gün (sonra da eklenebilir) <input id="bit" type="date"></label>
+<button>Kaydet</button></form>
+<ul id="rliste"></ul>
+<p>Tarihler tahminidir; korunma amacıyla kullanılmaz.</p>
+</section>
+</div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const bugun=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
@@ -81,8 +100,6 @@ $('gun').textContent=fark;
 const iltifatlar=['Gülüşün günün en güzel yeri.','Seninle sıradan bir gün bile güzel.','Aklıma gelince kendi kendime gülümsüyorum.','İyi ki varsın, iyi ki benimlesin.','Sesini duymak bütün yorgunluğumu alıyor.','Seni her halinle seviyorum.','En sevdiğim yer senin yanın.'];
 $('iltifat').textContent=iltifatlar[fark%iltifatlar.length];
 document.querySelectorAll('.duygu button').forEach(b=>b.onclick=()=>$('durum').textContent='Bu bir önizleme: “'+b.textContent+'” henüz karşı telefona gitmiyor.');
-function sekme(n){$('biz').hidden=n;$('notlar').hidden=!n;$('s1').setAttribute('aria-pressed',!n);$('s2').setAttribute('aria-pressed',!!n)}
-$('s1').onclick=()=>sekme(0);$('s2').onclick=()=>sekme(1);
 function boya(c){
   if(!/^#[0-9a-f]{6}$/i.test(c))return;
   const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(c.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});
@@ -99,24 +116,52 @@ function boya(c){
 document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>boya(b.dataset.r));
 $('ozel').oninput=e=>boya(e.target.value);
 try{boya(localStorage.getItem('renk'))}catch(e){}
-let planlar=[];
-try{planlar=JSON.parse(localStorage.getItem('planlar'))||[]}catch(e){}
-function ciz(){
-  planlar.sort((a,b)=>a.t.localeCompare(b.t));
-  $('liste').replaceChildren(...planlar.map((p,i)=>{
-    const li=document.createElement('li');li.className='kart';
-    const k=Math.round((Date.parse(p.t)-bugun())/864e5);
-    const s=document.createElement('span');
-    s.textContent=p.a+': '+(k>0?k+' gün kaldı':k===0?'bugün! 🎉':'geçti');
-    const x=document.createElement('button');x.textContent='Sil';
-    x.onclick=()=>{planlar.splice(i,1);kaydet()};
-    li.append(s,x);return li;
-  }));
-  if(!planlar.length)$('liste').textContent='Henüz plan yok. İlk gezinizi ekleyin.';
+const db=supabase.createClient('https://gvgwlahzhhovrxqplxpb.supabase.co','sb_publishable_M9rOoMI6_QtmcmnkGWgHwQ_sbVVzl7X');
+const bolum=['biz','notlar','regl'];
+bolum.forEach((id,n)=>$('s'+(n+1)).onclick=()=>{bolum.forEach((b,i)=>{$(b).hidden=i!==n;$('s'+(i+1)).setAttribute('aria-pressed',i===n)});yukle()});
+const gunMs=864e5;
+const yaz=t=>new Date(t).toLocaleDateString('tr-TR',{timeZone:'UTC',day:'numeric',month:'long'});
+function satir(metin,tablo,id){
+  const li=document.createElement('li');li.className='kart';
+  const s=document.createElement('span');s.textContent=metin;
+  const x=document.createElement('button');x.textContent='Sil';
+  x.onclick=async()=>{if(x.textContent==='Sil'){x.textContent='Emin misin?';return}
+    const {error}=await db.from(tablo).delete().eq('id',id);bitti(error)};
+  li.append(s,x);return li;
 }
-function kaydet(){try{localStorage.setItem('planlar',JSON.stringify(planlar))}catch(e){}ciz()}
-$('form').onsubmit=e=>{e.preventDefault();planlar.push({a:$('ad').value,t:$('tarih').value});e.target.reset();kaydet()};
-ciz();
+function bitti(error){$('hata').textContent=error?'Olmadı: '+error.message:'';if(!error)yukle()}
+async function yukle(){
+  const p=await db.from('planlar').select().order('tarih');
+  const r=await db.from('regl').select().order('baslangic');
+  const h=p.error||r.error;
+  if(h){$('hata').textContent='Yüklenemedi: '+h.message;return}
+  $('hata').textContent='';
+  $('liste').replaceChildren(...p.data.map(x=>{
+    const k=Math.round((Date.parse(x.tarih)-bugun())/gunMs);
+    return satir(x.ad+': '+yaz(Date.parse(x.tarih))+(k>0?', '+k+' gün kaldı':k===0?', bugün! 🎉':', geçti'),'planlar',x.id)}));
+  if(!p.data.length)$('liste').textContent='Henüz plan yok. İlk gezinizi ekleyin.';
+  const bas=r.data.map(x=>Date.parse(x.baslangic));
+  const ara=bas.slice(1).map((t,i)=>(t-bas[i])/gunMs).filter(g=>g>=15&&g<=60).slice(-6);
+  const dongu=ara.length?Math.round(ara.reduce((a,b)=>a+b)/ara.length):28;
+  if(bas.length){
+    const t=bas[bas.length-1]+dongu*gunMs,k=Math.round((t-bugun())/gunMs);
+    $('tahmin').textContent='Sıradaki tahmini: '+yaz(t)+(k>7?' ('+k+' gün kaldı)':k>0?' (yaklaşıyor, '+k+' gün 🍫)':k===0?' (bugün)':' (tahminden '+(-k)+' gün geçti)')+'. Döngü: '+dongu+' gün.';
+  }else $('tahmin').textContent='İlk tarihi ekleyince tahmin burada görünür.';
+  $('rliste').replaceChildren(...r.data.slice().reverse().map(x=>satir(yaz(Date.parse(x.baslangic))+(x.bitis?' – '+yaz(Date.parse(x.bitis)):' (devam ediyor)'),'regl',x.id)));
+}
+$('form').onsubmit=async e=>{e.preventDefault();
+  const {error}=await db.from('planlar').insert({ad:$('ad').value,tarih:$('tarih').value});
+  if(!error)e.target.reset();bitti(error)};
+$('rform').onsubmit=async e=>{e.preventDefault();
+  const k={baslangic:$('bas').value};if($('bit').value)k.bitis=$('bit').value;
+  const {error}=await db.from('regl').upsert(k,{onConflict:'baslangic'});
+  if(!error)e.target.reset();bitti(error)};
+function goster(oturum){$('giris').hidden=!!oturum;$('uyg').hidden=!oturum;if(oturum)yukle()}
+db.auth.getSession().then(({data})=>goster(data.session));
+$('giris').onsubmit=async e=>{e.preventDefault();
+  const {data,error}=await db.auth.signInWithPassword({email:$('eposta').value,password:$('sifre').value});
+  if(error){$('hata').textContent='Giriş olmadı: '+error.message;return}
+  $('hata').textContent='';goster(data.session)};
 </script>
 </body>
 </html>
