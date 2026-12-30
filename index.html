@@ -56,6 +56,7 @@ nav button{padding:.6rem 0}
 <nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button><button id="s4" aria-pressed="false">Tat</button><button id="s5" aria-pressed="false">İş</button></nav>
 
 <section id="biz">
+<p><a href="oyun.html" style="color:inherit;font-weight:700">🎮 Birlikte oyun oyna</a></p>
 <div class="cift"><span>🐷</span><div><div class="sayi" id="gun"></div>gündür birlikteyiz</div><span>🦊</span></div>
 <h2>Günün iltifatı</h2>
 <p class="kart" id="iltifat"></p>
@@ -249,7 +250,7 @@ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{
 $('kform').onsubmit=async e=>{e.preventDefault();
   const gun=secili.is,m=$('tutar').value.trim(),t=Number(m.replace(/\./g,'').replace(',','.'));
   if(m&&!(t>0)){$('hata').textContent='Sadece rakam gir.';return}
-  const {error}=m?await db.from('kazanc').upsert({gun,tutar:t},{onConflict:'user_id,gun'}):await db.from('kazanc').delete().eq('gun',gun);
+  const {error}=m?await db.from('kazanc').upsert({gun,tutar:t},{onConflict:'gun'}):await db.from('kazanc').delete().eq('gun',gun);
   if(!error)$('kform').hidden=true;bitti(error)};
 let duzenlenen=null;
 async function ek(){
