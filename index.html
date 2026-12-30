@@ -26,7 +26,7 @@ button,input{font:inherit;color:inherit;border-radius:1rem;border:2px solid var(
 button{font-weight:700;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--tilki)}
 .duygu{display:grid;gap:.6rem}
-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin-top:1.25rem}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:1.25rem}
 [aria-pressed=true]{background:var(--yazi);color:var(--bg)}
 form{display:grid;gap:.5rem}input{width:100%;min-width:0}
 ul{list-style:none;padding:0;text-align:left}
@@ -34,6 +34,8 @@ li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;margi
 #durum{min-height:3rem}
 [hidden]{display:none!important}
 label{display:block}
+#izin{position:fixed;right:.75rem;top:calc(env(safe-area-inset-top,0px) + .5rem);padding:.3rem .55rem;z-index:5}
+#izin.kapali::after{content:"";position:absolute;left:8%;right:8%;top:45%;height:4px;background:#ff2d2d;transform:rotate(-45deg)}
 textarea{font:inherit;color:inherit;background:var(--kart);border:2px solid var(--cizgi);border-radius:1rem;padding:.75rem}
 nav button{padding:.6rem 0}
 .ust{display:flex;justify-content:space-between;align-items:center}
@@ -53,21 +55,23 @@ nav button{padding:.6rem 0}
 <label><input type="checkbox" id="hatirla" checked style="width:auto"> Beni hatırla</label><button>Giriş yap</button></form>
 <p id="hata" role="alert"></p>
 <div id="uyg" hidden>
-<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button><button id="s4" aria-pressed="false">Tat</button><button id="s5" aria-pressed="false">İş</button></nav>
+<button id="izin" class="kapali" aria-label="Bildirimler">🔔</button>
+<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button><button id="s4" aria-pressed="false">Tat</button><button id="s5" aria-pressed="false">İş</button><button id="s6" aria-pressed="false">Anılar</button></nav>
 
 <section id="biz">
-<p><a href="oyun.html" style="color:inherit;font-weight:700">🎮 Birlikte oyun oyna</a></p>
+<p><a href="oyun.html" style="color:inherit;font-weight:700">🎮 Oyunlar</a></p>
 <div class="cift"><span>🐷</span><div><div class="sayi" id="gun"></div>gündür birlikteyiz</div><span>🦊</span></div>
-<h2>Günün iltifatı</h2>
-<p class="kart" id="iltifat"></p>
+<p class="kart" id="ozel_gun"></p>
 <h2>Ona haber ver</h2>
-<button id="izin">🔔 Bu telefonda bildirimleri aç</button>
 <div class="duygu">
 <button>🥺 Küstüm</button>
 <button>❤️ Seni seviyorum</button>
 <button>🫂 İlgiye ihtiyacım var</button>
+<button>😠 Sana kızgınım</button>
 </div>
 <p id="durum" role="status"></p>
+<div id="cevaplar" hidden><h2>Cevap ver</h2><button data-c="4">🌹 Gönlünü alıyorum</button> <button data-c="5">🗣️ Konuşalım mı?</button></div>
+<h2>Bildirim geçmişi</h2><ul id="gecmis"></ul>
 <h2>Sayfa rengi</h2>
 <div class="renkler">
 <button data-r="#ffdfe5">🌸 Pembe</button>
@@ -103,10 +107,13 @@ nav button{padding:.6rem 0}
 </section>
 <section id="tat" hidden><h2>Tat takvimi</h2><div id="tattak"></div>
 <p id="tatsec">Bir gün seç, sonra rengine dokun.</p>
-<div class="duygu"><button data-t="0">🔴 Kırmızı: acı</button><button data-t="1">🟡 Sarı: ekşi</button><button data-t="2">🔵 Mavi: tuzlu</button><button data-t="3">🟢 Yeşil: tatlı</button><button data-t="">İşareti kaldır</button></div></section>
+<div class="duygu"><button data-t="0">🔴 Kırmızı: acı</button><button data-t="1">🟡 Sarı: ekşi</button><button data-t="2">🔵 Mavi: tuzlu</button><button data-t="3">🩷 Pembe: tatlı</button><button data-t="">İşareti kaldır</button></div></section>
 <section id="is" hidden><h2>İş takibi</h2><div id="istak"></div>
 <form id="kform" hidden><h2 id="kbas"></h2><input id="tutar" inputmode="decimal" placeholder="Kazanç (TL), silmek için boş bırak"><button>Kaydet</button></form>
 <p class="kart" id="ozet"></p></section>
+<section id="anilar" hidden><h2>İstek listesi</h2>
+<form id="iform"><input id="imetin" placeholder="Hediye ya da gitmek istediğin yer" required><button>Ekle</button></form><ul id="iliste"></ul>
+<h2>Anı köşesi</h2><form id="aform"><input id="foto" type="file" accept="image/*" required><input id="anot" placeholder="Kısa not"><button id="abtn">Anıyı kaydet</button></form><div id="album"></div></section>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -115,8 +122,6 @@ const $=id=>document.getElementById(id);
 const bugun=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
 const fark=Math.round((bugun()-Date.UTC(2026,6,29))/864e5);
 $('gun').textContent=fark;
-const iltifatlar=['Gülüşün günün en güzel yeri.','Seninle sıradan bir gün bile güzel.','Aklıma gelince kendi kendime gülümsüyorum.','İyi ki varsın, iyi ki benimlesin.','Sesini duymak bütün yorgunluğumu alıyor.','Seni her halinle seviyorum.','En sevdiğim yer senin yanın.'];
-$('iltifat').textContent=iltifatlar[fark%iltifatlar.length];
 function boya(c){
   if(!/^#[0-9a-f]{6}$/i.test(c))return;
   const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(c.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});
@@ -137,7 +142,7 @@ const db=supabase.createClient('https://gvgwlahzhhovrxqplxpb.supabase.co','sb_pu
   getItem:k=>localStorage.getItem(k)??sessionStorage.getItem(k),
   setItem:(k,v)=>(localStorage.getItem('hatirla')==='0'?sessionStorage:localStorage).setItem(k,v),
   removeItem:k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)}}}});
-const bolum=['biz','notlar','regl','tat','is'];
+const bolum=['biz','notlar','regl','tat','is','anilar'];
 bolum.forEach((id,n)=>$('s'+(n+1)).onclick=()=>{bolum.forEach((b,i)=>{$(b).hidden=i!==n;$('s'+(i+1)).setAttribute('aria-pressed',i===n)});yukle()});
 const gunMs=864e5;
 const yaz=t=>new Date(t).toLocaleDateString('tr-TR',{timeZone:'UTC',day:'numeric',month:'long'});
@@ -183,11 +188,14 @@ async function cagir(body){
   if(error)throw error;return data;
 }
 async function hazirla(){
-  try{await navigator.serviceWorker.register('sw.js');acikAnahtar=(await cagir({})).anahtar}
+  try{await navigator.serviceWorker.register('sw.js');acikAnahtar=(await cagir({})).anahtar;zil(Notification.permission==='granted'&&!!await abonelik())}
   catch(e){$('durum').textContent='Servise ulaşılamadı: '+(e.context?.status??e.message)}
 }
+const zil=acik=>$('izin').classList.toggle('kapali',!acik);
+async function abonelik(){const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
 $('izin').onclick=async()=>{
   try{
+    if(!$('izin').classList.contains('kapali')){const s=await abonelik();if(s){await db.from('abonelik').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}zil(false);$('durum').textContent='Bildirimler kapatıldı.';return}
     if(!('PushManager' in window))throw new Error('Uygulamayı ana ekran ikonundan açın.');
     if(await Notification.requestPermission()!=='granted')throw new Error('İzin verilmedi.');
     if(!acikAnahtar){
@@ -198,7 +206,7 @@ $('izin').onclick=async()=>{
     const a=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:acikAnahtar});
     const {error}=await db.from('abonelik').upsert({endpoint:a.endpoint,veri:a.toJSON()});
     if(error)throw error;
-    $('durum').textContent='Bildirimler açıldı ✅';
+    zil(true);$('durum').textContent='Bildirimler açıldı ✅';
   }catch(e){$('durum').textContent='Açılamadı: '+e.message}
 };
 document.querySelectorAll('.duygu button').forEach((b,tip)=>b.onclick=async()=>{
@@ -208,7 +216,7 @@ document.querySelectorAll('.duygu button').forEach((b,tip)=>b.onclick=async()=>{
 });
 const aylar={tat:new Date(bugun()),is:new Date(bugun())};
 const secili={};let kayit={tat:{},is:{}};
-const renk=['#d62f3c','#f2c318','#2474d6','#26964a'];
+const renk=['#d62f3c','#f2c318','#2474d6','#ff5fa2'];
 const iso=t=>new Date(t).toISOString().slice(0,10);
 const tablo={tat:'tat',is:'kazanc'};
 async function ay(ad){
@@ -234,7 +242,7 @@ function ciz2(ad){
       if(ad==='is'){$('kform').hidden=false;$('kbas').textContent='Kazanç: '+yaz(Date.parse(t));$('tutar').value=kayit.is[t]?.tutar??''}
       else $('tatsec').textContent=yaz(Date.parse(t))+' seçildi.'});
     if(k&&ad==='tat'){x.style.background=renk[k.renk];x.style.color=k.renk===1?'#000':'#fff'}
-    if(k&&ad==='is')x.textContent=n+' ✓';
+    if(k&&ad==='is'){x.textContent=n+' ✓';x.style.background='#26964a';x.style.color='#fff'}
     if(secili[ad]===t)x.style.outline='3px solid var(--yazi)';
     g.append(x);
   }
@@ -254,6 +262,7 @@ $('kform').onsubmit=async e=>{e.preventDefault();
   if(!error)$('kform').hidden=true;bitti(error)};
 let duzenlenen=null;
 async function ek(){
+  ek2();
   ay('tat');ay('is');
   const {data,error}=await db.from('notlar').select().order('id',{ascending:false});
   if(error){$('hata').textContent='Yüklenemedi: '+error.message;return}
@@ -267,6 +276,37 @@ $('nform').onsubmit=async e=>{e.preventDefault();
   const k={baslik:$('nbas').value,metin:$('nmetin').value};
   const {error}=duzenlenen?await db.from('notlar').update(k).eq('id',duzenlenen):await db.from('notlar').insert(k);
   if(!error){duzenlenen=null;e.target.reset()}bitti(error)};
+async function ek2(){
+  const ben=(await db.auth.getSession()).data.session.user.id;
+  const gun=fark,sonraki=[[Date.UTC(2027,0,29),'6. ayımız'],[Date.UTC(2027,1,14),'200. günümüz ve Sevgililer Günü'],[Date.UTC(2027,6,29),'1. yılımız']].find(x=>x[0]>=bugun());
+  $('ozel_gun').textContent=sonraki?'🎉 '+sonraki[1]+': '+((sonraki[0]-bugun())/gunMs||'bugün')+((sonraki[0]-bugun())?' gün kaldı':''):'🎉 '+gun+' gün';
+  const g=await db.from('gecmis').select().order('id',{ascending:false}).limit(20);
+  if(g.error)return bitti(g.error);
+  $('gecmis').replaceChildren(...g.data.map(x=>{const l=document.createElement('li');l.className='kart';
+    l.textContent=(x.kimden===ben?'Sen: ':x.kimden?'O: ':'⏰ ')+x.metin+(x.zaman?' · '+new Date(x.zaman).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');return l}));
+  const son=g.data.find(x=>x.kimden);
+  $('cevaplar').hidden=!(son&&son.kimden!==ben&&/küstüm|kızgınım/.test(son.metin));
+  const i=await db.from('istek').select().order('id');if(i.error)return bitti(i.error);
+  $('iliste').replaceChildren(...i.data.map(x=>satir((x.user_id===ben?'Ben: ':'O: ')+x.metin,'istek',x.id)));
+  const a=await db.from('ani').select().order('id',{ascending:false});if(a.error)return bitti(a.error);
+  const u=a.data.length?(await db.storage.from('ani').createSignedUrls(a.data.map(x=>x.yol),3600)).data:[];
+  $('album').replaceChildren(...a.data.map((x,n)=>{const d=document.createElement('div');d.className='kart';
+    const r=document.createElement('img');r.src=u[n]?.signedUrl||'';r.alt=x.metin;r.style.maxWidth='100%';
+    const s=satir(x.metin||'Anımız','ani',x.id);d.append(r,s);return d}));
+}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{
+  try{await cagir({tip:Number(b.dataset.c)});$('durum').textContent='Gönderildi 💌';yukle()}catch(e){$('durum').textContent='Gönderilemedi.'}});
+$('iform').onsubmit=async e=>{e.preventDefault();const {error}=await db.from('istek').insert({metin:$('imetin').value});if(!error)e.target.reset();bitti(error)};
+$('aform').onsubmit=async e=>{e.preventDefault();$('abtn').disabled=true;
+  try{
+    const r=await createImageBitmap($('foto').files[0]),o=Math.min(1,1200/Math.max(r.width,r.height));
+    const c=document.createElement('canvas');c.width=r.width*o;c.height=r.height*o;c.getContext('2d').drawImage(r,0,0,c.width,c.height);
+    const blob=await new Promise(f=>c.toBlob(f,'image/jpeg',.8)),yol=Date.now()+'.jpg';
+    let s=await db.storage.from('ani').upload(yol,blob);if(s.error)throw s.error;
+    s=await db.from('ani').insert({yol,metin:$('anot').value});if(s.error)throw s.error;
+    e.target.reset();bitti();
+  }catch(x){bitti(x)}
+  $('abtn').disabled=false};
 function goster(oturum){$('giris').hidden=!!oturum;$('uyg').hidden=!oturum;if(oturum){yukle();hazirla()}}
 db.auth.getSession().then(({data})=>goster(data.session));
 $('giris').onsubmit=async e=>{e.preventDefault();

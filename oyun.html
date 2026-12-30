@@ -8,13 +8,15 @@ a{color:#ffa8bd}button,input{font:inherit;color:#fff;background:#362e58;border:1
 #tahta .sabit{background:#1c1830;font-weight:800}#tahta .yanlis{color:#ff7b7b}#tahta .sec{background:#8b5fbf}
 #rakam{display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem}li{text-align:left}</style></head><body>
 <p><a href="./">‹ Kalp'e dön</a></p><p id="hata" role="alert"></p>
-<h2>Ortak Sudoku</h2>
-<div><button data-s="Kolay">Kolay</button> <button data-s="Orta">Orta</button> <button data-s="Zor">Zor</button></div>
-<p id="bilgi">Yeni oyun için seviye seç.</p><div id="tahta"></div><div id="rakam"></div>
-<h2>Kelime Zinciri</h2>
+<p><button id="t1">Sudoku</button> <button id="t2">Kelime Zinciri</button></p>
+<section id="su"><h2>Ortak Sudoku</h2>
+<button data-s="Zor">Yeni oyun</button>
+<p id="bilgi">Başlamak için Yeni oyun'a bas.</p><div id="tahta"></div><div id="rakam"></div>
+</section>
+<section id="ke" hidden><h2>Kelime Zinciri</h2>
 <p>Sırayla yazın: her kelime öncekinin son harfiyle başlar (ğ ile bitiyorsa g). Harf puanları toplanır.</p>
 <p id="sira"></p><form id="kf"><input id="kel" placeholder="Kelime" autocapitalize="off" required> <button>Gönder</button></form>
-<p id="skor"></p><ul id="zincir"></ul><button id="sifirla">Zinciri sıfırla</button>
+<p id="skor"></p><ul id="zincir"></ul><button id="sifirla">Zinciri sıfırla</button></section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -56,7 +58,7 @@ function ciz(){
     b.className=v!=='0'?'sabit':n&&String(n)!==oyun.cozum[i]?'yanlis':'';
     if(sec===i)b.classList.add('sec');
     b.onclick=()=>{if(v==='0'){sec=i;ciz()}};return b}));
-  $('bilgi').textContent=dogru===81?'Birlikte çözdünüz! 🎉':oyun.seviye+' seviye, '+(81-dogru)+' kutu kaldı';
+  $('bilgi').textContent=dogru===81?'Birlikte çözdünüz! 🎉':(81-dogru)+' kutu kaldı';
 }
 const puan={a:1,b:3,c:4,ç:4,d:3,e:1,f:7,g:5,ğ:8,h:5,ı:2,i:1,j:10,k:1,l:1,m:2,n:1,o:2,ö:7,p:5,r:1,s:2,ş:4,t:1,u:2,ü:3,v:7,y:3,z:4};
 function kontrol(k,onceki){
@@ -96,6 +98,7 @@ $('kf').onsubmit=async e=>{e.preventDefault();await yukle();
   if(hata(error)){e.target.reset();yukle()}};
 $('sifirla').onclick=async e=>{if(e.target.textContent!=='Emin misin?'){e.target.textContent='Emin misin?';return}
   e.target.textContent='Zinciri sıfırla';const {error}=await db.from('kelime').delete().gt('id',0);if(hata(error))yukle()};
+[['t1','su'],['t2','ke']].forEach(([t,s])=>$(t).onclick=()=>{$('su').hidden=s!=='su';$('ke').hidden=s!=='ke';$('hata').textContent=''});
 db.auth.getSession().then(({data})=>{
   if(!data.session){$('hata').textContent='Önce Kalp ana sayfasında giriş yap.';return}
   ben=data.session.user.id;yukle();setInterval(yukle,3000)});
