@@ -164,7 +164,7 @@ async function cagir(body){
 }
 async function hazirla(){
   try{await navigator.serviceWorker.register('sw.js');acikAnahtar=(await cagir({})).anahtar}
-  catch(e){$('durum').textContent='Bildirim servisine ulaşılamadı.'}
+  catch(e){$('durum').textContent='Servise ulaşılamadı: '+(e.context?.status??e.message)}
 }
 $('izin').onclick=async()=>{
   try{
@@ -179,8 +179,8 @@ $('izin').onclick=async()=>{
 };
 document.querySelectorAll('.duygu button').forEach((b,tip)=>b.onclick=async()=>{
   $('durum').textContent='Gönderiliyor…';
-  try{const s=await cagir({tip});$('durum').textContent=s.giden?'Gönderildi 💌':'Karşı telefonda bildirimler henüz açık değil.'}
-  catch(e){$('durum').textContent='Gönderilemedi, tekrar dene.'}
+  try{const s=await cagir({tip});$('durum').textContent=s.giden?'Gönderildi 💌':s.alici===0?'Karşı hesabın kayıtlı telefonu yok.':'Hata: '+s.hata}
+  catch(e){$('durum').textContent='Servis hatası: '+(e.context?.status??e.message)}
 });
 function goster(oturum){$('giris').hidden=!!oturum;$('uyg').hidden=!oturum;if(oturum){yukle();hazirla()}}
 db.auth.getSession().then(({data})=>goster(data.session));
