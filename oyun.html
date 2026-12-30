@@ -1,0 +1,102 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kalp Oyunları</title>
+<style>body{margin:0 auto;max-width:26rem;padding:calc(1rem + env(safe-area-inset-top)) 1rem 2rem;background:#1c1830;color:#fff;font:16px system-ui;text-align:center}
+a{color:#ffa8bd}button,input{font:inherit;color:#fff;background:#362e58;border:1px solid #6c5f9e;border-radius:.6rem;padding:.6rem}
+#tahta{display:grid;grid-template-columns:repeat(9,1fr);margin:1rem 0}
+#tahta button{aspect-ratio:1;padding:0;border-radius:0;min-width:0}
+#tahta button:nth-child(3n){border-right:3px solid #ffa8bd}
+#tahta button:nth-child(n+19):nth-child(-n+27),#tahta button:nth-child(n+46):nth-child(-n+54){border-bottom:3px solid #ffa8bd}
+#tahta .sabit{background:#1c1830;font-weight:800}#tahta .yanlis{color:#ff7b7b}#tahta .sec{background:#8b5fbf}
+#rakam{display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem}li{text-align:left}</style></head><body>
+<p><a href="./">‹ Kalp'e dön</a></p><p id="hata" role="alert"></p>
+<h2>Ortak Sudoku</h2>
+<div><button data-s="Kolay">Kolay</button> <button data-s="Orta">Orta</button> <button data-s="Zor">Zor</button></div>
+<p id="bilgi">Yeni oyun için seviye seç.</p><div id="tahta"></div><div id="rakam"></div>
+<h2>Kelime Zinciri</h2>
+<p>Sırayla yazın: her kelime öncekinin son harfiyle başlar (ğ ile bitiyorsa g). Harf puanları toplanır.</p>
+<p id="sira"></p><form id="kf"><input id="kel" placeholder="Kelime" autocapitalize="off" required> <button>Gönder</button></form>
+<p id="skor"></p><ul id="zincir"></ul><button id="sifirla">Zinciri sıfırla</button>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const db=supabase.createClient('https://gvgwlahzhhovrxqplxpb.supabase.co','sb_publishable_M9rOoMI6_QtmcmnkGWgHwQ_sbVVzl7X',{auth:{storage:{
+  getItem:k=>localStorage.getItem(k)??sessionStorage.getItem(k),
+  setItem:(k,v)=>(localStorage.getItem('hatirla')==='0'?sessionStorage:localStorage).setItem(k,v),
+  removeItem:k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)}}}});
+const karistir=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function say(g,sinir=2){
+  let en=-1,ad;
+  for(let i=0;i<81;i++)if(!g[i]){
+    const r=i/9|0,c=i%9,k=new Set();
+    for(let j=0;j<9;j++){k.add(g[r*9+j]);k.add(g[j*9+c]);k.add(g[(r-r%3+(j/3|0))*9+c-c%3+j%3])}
+    const s=[1,2,3,4,5,6,7,8,9].filter(n=>!k.has(n));
+    if(!ad||s.length<ad.length){en=i;ad=s;if(s.length<2)break}
+  }
+  if(en<0)return 1;
+  let t=0;for(const n of ad){g[en]=n;t+=say(g,sinir-t);if(t>=sinir)break}
+  g[en]=0;return t;
+}
+function uret(seviye){
+  const sira=()=>karistir([0,1,2]).flatMap(b=>karistir([0,1,2]).map(i=>b*3+i));
+  const R=sira(),C=sira(),N=karistir([1,2,3,4,5,6,7,8,9]);
+  const coz=R.flatMap(r=>C.map(c=>N[(r%3*3+(r/3|0)+c)%9]));
+  const g=[...coz],hedef={Kolay:42,Orta:33,Zor:27}[seviye];let dolu=81;
+  for(const i of karistir([...Array(81).keys()])){
+    if(dolu<=hedef)break;
+    const v=g[i];g[i]=0;if(say([...g])!==1)g[i]=v;else dolu--;
+  }
+  return {bulmaca:g.join(''),cozum:coz.join('')};
+}
+let ben,oyun,hamle={},sec=null,son=null;
+const hata=e=>{$('hata').textContent=e?'Olmadı: '+e.message:'';return !e};
+function ciz(){
+  if(!oyun)return;let dogru=0;
+  $('tahta').replaceChildren(...[...oyun.bulmaca].map((v,i)=>{
+    const b=document.createElement('button'),n=v!=='0'?v:hamle[i]||'';
+    b.textContent=n;if(String(n)===oyun.cozum[i])dogru++;
+    b.className=v!=='0'?'sabit':n&&String(n)!==oyun.cozum[i]?'yanlis':'';
+    if(sec===i)b.classList.add('sec');
+    b.onclick=()=>{if(v==='0'){sec=i;ciz()}};return b}));
+  $('bilgi').textContent=dogru===81?'Birlikte çözdünüz! 🎉':oyun.seviye+' seviye, '+(81-dogru)+' kutu kaldı';
+}
+const puan={a:1,b:3,c:4,ç:4,d:3,e:1,f:7,g:5,ğ:8,h:5,ı:2,i:1,j:10,k:1,l:1,m:2,n:1,o:2,ö:7,p:5,r:1,s:2,ş:4,t:1,u:2,ü:3,v:7,y:3,z:4};
+function kontrol(k,onceki){
+  if(k.length<2||[...k].some(c=>!puan[c]))return 'En az 2 harfli tek bir kelime yaz.';
+  if(onceki){let h=onceki.slice(-1);if(h==='ğ')h='g';if(k[0]!==h)return '"'+h+'" harfiyle başlamalı.'}
+  return '';
+}
+async function yukle(){
+  const a=await db.from('sudoku').select().maybeSingle();
+  if(!hata(a.error))return;
+  oyun=a.data;
+  if(oyun){const h=await db.from('hamle').select().eq('oyun',oyun.id);if(!hata(h.error))return;
+    hamle=Object.fromEntries(h.data.map(x=>[x.hucre,x.sayi]));ciz()}
+  const z=await db.from('kelime').select().order('id');if(!hata(z.error))return;
+  son=z.data[z.data.length-1];
+  $('sira').textContent=!son?'İlk kelimeyi yaz.':son.user_id===ben?'Sıra onda ⏳':'Sıra sende: "'+son.kelime+'" kelimesinden devam et.';
+  const t=f=>z.data.filter(f).reduce((s,x)=>s+x.puan,0);
+  $('skor').textContent='Sen: '+t(x=>x.user_id===ben)+' puan · O: '+t(x=>x.user_id!==ben)+' puan';
+  $('zincir').replaceChildren(...z.data.slice(-10).reverse().map(x=>{const l=document.createElement('li');l.textContent=(x.user_id===ben?'Sen: ':'O: ')+x.kelime+' (+'+x.puan+')';return l}));
+}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
+  if(oyun&&b.dataset.ok!=='1'){b.dataset.ok='1';$('bilgi').textContent='Mevcut oyun silinecek. Emin olmak için tekrar bas.';return}
+  b.dataset.ok='';sec=null;
+  const {error}=await db.from('sudoku').upsert({tek:1,id:Date.now(),seviye:b.dataset.s,...uret(b.dataset.s)});
+  if(hata(error)){await db.from('hamle').delete().gte('hucre',0);yukle()}
+});
+[1,2,3,4,5,6,7,8,9,'Sil'].forEach(n=>{const b=document.createElement('button');b.textContent=n;$('rakam').append(b);
+  b.onclick=async()=>{if(sec===null||!oyun)return;
+    const {error}=n==='Sil'?await db.from('hamle').delete().eq('oyun',oyun.id).eq('hucre',sec):await db.from('hamle').upsert({oyun:oyun.id,hucre:sec,sayi:n});
+    if(hata(error))yukle()}});
+$('kf').onsubmit=async e=>{e.preventDefault();await yukle();
+  if(son&&son.user_id===ben){$('hata').textContent='Sıra onda.';return}
+  const k=$('kel').value.trim().toLocaleLowerCase('tr'),m=kontrol(k,son?.kelime);
+  if(m){$('hata').textContent=m;return}
+  const {error}=await db.from('kelime').insert({kelime:k,puan:[...k].reduce((s,c)=>s+puan[c],0)});
+  if(error?.code==='23505'){$('hata').textContent='Bu kelime kullanıldı.';return}
+  if(hata(error)){e.target.reset();yukle()}};
+$('sifirla').onclick=async e=>{if(e.target.textContent!=='Emin misin?'){e.target.textContent='Emin misin?';return}
+  e.target.textContent='Zinciri sıfırla';const {error}=await db.from('kelime').delete().gt('id',0);if(hata(error))yukle()};
+db.auth.getSession().then(({data})=>{
+  if(!data.session){$('hata').textContent='Önce Kalp ana sayfasında giriş yap.';return}
+  ben=data.session.user.id;yukle();setInterval(yukle,3000)});
+</script></body></html>
