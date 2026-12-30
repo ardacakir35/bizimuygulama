@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<title>Domuzcuk ve Tilki</title>
+<title>Kalp</title>
+<link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Biz">
+<meta name="apple-mobile-web-app-title" content="Kalp">
 <meta name="claude:search" content="Bir çift için Türkçe uygulama önizlemesi: birlikte geçen gün sayacı, günün iltifatı, duygu butonları ve ortak plan notları.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -25,7 +26,7 @@ button,input{font:inherit;color:inherit;border-radius:1rem;border:2px solid var(
 button{font-weight:700;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--tilki)}
 .duygu{display:grid;gap:.6rem}
-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;margin-top:1.25rem}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin-top:1.25rem}
 [aria-pressed=true]{background:var(--yazi);color:var(--bg)}
 form{display:grid;gap:.5rem}input{width:100%;min-width:0}
 ul{list-style:none;padding:0;text-align:left}
@@ -33,6 +34,11 @@ li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;margi
 #durum{min-height:3rem}
 [hidden]{display:none!important}
 label{display:block}
+textarea{font:inherit;color:inherit;background:var(--kart);border:2px solid var(--cizgi);border-radius:1rem;padding:.75rem}
+nav button{padding:.6rem 0}
+.ust{display:flex;justify-content:space-between;align-items:center}
+.gunler{display:grid;grid-template-columns:repeat(7,1fr);gap:.25rem;margin-top:.5rem}
+.gunler button{padding:.5rem 0;border-radius:.6rem;font-size:.85rem}
 .renkler{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
 .renkler label{display:flex;gap:.5rem;align-items:center;font-weight:700}
 #ozel{width:3.5rem;height:3rem;padding:.25rem}
@@ -40,14 +46,14 @@ label{display:block}
 </head>
 <body>
 <main>
-<h1>Tatlı Domuzcuk ve Kurnaz Tilki</h1>
+<h1>Kalp ❤️<br><small>Tatlı Domuzcuk ve Kurnaz Tilki</small></h1>
 <form id="giris" hidden><h2>Giriş yap</h2>
 <input id="eposta" type="email" placeholder="E-posta" autocomplete="username" required>
 <input id="sifre" type="password" placeholder="Şifre" autocomplete="current-password" required>
-<button>Giriş yap</button></form>
+<label><input type="checkbox" id="hatirla" checked style="width:auto"> Beni hatırla</label><button>Giriş yap</button></form>
 <p id="hata" role="alert"></p>
 <div id="uyg" hidden>
-<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button></nav>
+<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button><button id="s4" aria-pressed="false">Tat</button><button id="s5" aria-pressed="false">İş</button></nav>
 
 <section id="biz">
 <div class="cift"><span>🐷</span><div><div class="sayi" id="gun"></div>gündür birlikteyiz</div><span>🦊</span></div>
@@ -80,6 +86,9 @@ label{display:block}
 <button>Planı ekle</button>
 </form>
 <ul id="liste"></ul>
+<h2>Serbest notlar</h2>
+<form id="nform"><input id="nbas" placeholder="Başlık (ör. Alışveriş)" required><textarea id="nmetin" rows="4" placeholder="Süt, ekmek…"></textarea><button>Notu kaydet</button></form>
+<ul id="nliste"></ul>
 </section>
 <section id="regl" hidden>
 <h2>Regl takvimi</h2>
@@ -91,6 +100,12 @@ label{display:block}
 <ul id="rliste"></ul>
 <p>Tarihler tahminidir; korunma amacıyla kullanılmaz.</p>
 </section>
+<section id="tat" hidden><h2>Tat takvimi</h2><div id="tattak"></div>
+<p id="tatsec">Bir gün seç, sonra rengine dokun.</p>
+<div class="duygu"><button data-t="0">🔴 Kırmızı: acı</button><button data-t="1">🟡 Sarı: ekşi</button><button data-t="2">🔵 Mavi: tuzlu</button><button data-t="3">🟢 Yeşil: tatlı</button><button data-t="">İşareti kaldır</button></div></section>
+<section id="is" hidden><h2>İş takibi</h2><div id="istak"></div>
+<form id="kform" hidden><h2 id="kbas"></h2><input id="tutar" inputmode="decimal" placeholder="Kazanç (TL), silmek için boş bırak"><button>Kaydet</button></form>
+<p class="kart" id="ozet"></p></section>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -116,9 +131,12 @@ function boya(c){
 }
 document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>boya(b.dataset.r));
 $('ozel').oninput=e=>boya(e.target.value);
-try{boya(localStorage.getItem('renk'))}catch(e){}
-const db=supabase.createClient('https://gvgwlahzhhovrxqplxpb.supabase.co','sb_publishable_M9rOoMI6_QtmcmnkGWgHwQ_sbVVzl7X');
-const bolum=['biz','notlar','regl'];
+try{boya(localStorage.getItem('renk')||'#1c1830')}catch(e){}
+const db=supabase.createClient('https://gvgwlahzhhovrxqplxpb.supabase.co','sb_publishable_M9rOoMI6_QtmcmnkGWgHwQ_sbVVzl7X',{auth:{storage:{
+  getItem:k=>localStorage.getItem(k)??sessionStorage.getItem(k),
+  setItem:(k,v)=>(localStorage.getItem('hatirla')==='0'?sessionStorage:localStorage).setItem(k,v),
+  removeItem:k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)}}}});
+const bolum=['biz','notlar','regl','tat','is'];
 bolum.forEach((id,n)=>$('s'+(n+1)).onclick=()=>{bolum.forEach((b,i)=>{$(b).hidden=i!==n;$('s'+(i+1)).setAttribute('aria-pressed',i===n)});yukle()});
 const gunMs=864e5;
 const yaz=t=>new Date(t).toLocaleDateString('tr-TR',{timeZone:'UTC',day:'numeric',month:'long'});
@@ -132,6 +150,7 @@ function satir(metin,tablo,id){
 }
 function bitti(error){$('hata').textContent=error?'Olmadı: '+error.message:'';if(!error)yukle()}
 async function yukle(){
+  ek();
   const p=await db.from('planlar').select().order('tarih');
   const r=await db.from('regl').select().order('baslangic');
   const h=p.error||r.error;
@@ -170,6 +189,10 @@ $('izin').onclick=async()=>{
   try{
     if(!('PushManager' in window))throw new Error('Uygulamayı ana ekran ikonundan açın.');
     if(await Notification.requestPermission()!=='granted')throw new Error('İzin verilmedi.');
+    if(!acikAnahtar){
+      try{acikAnahtar=(await cagir({})).anahtar}catch(e){throw new Error('gonder servisi hata verdi: '+(e.context?.status??e.message))}
+      if(!acikAnahtar)throw new Error('Supabase Secrets içinde VAPID_PUBLIC bulunamadı.');
+    }
     const reg=await navigator.serviceWorker.ready;
     const a=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:acikAnahtar});
     const {error}=await db.from('abonelik').upsert({endpoint:a.endpoint,veri:a.toJSON()});
@@ -182,9 +205,71 @@ document.querySelectorAll('.duygu button').forEach((b,tip)=>b.onclick=async()=>{
   try{const s=await cagir({tip});$('durum').textContent=s.giden?'Gönderildi 💌':s.alici===0?'Karşı hesabın kayıtlı telefonu yok.':'Hata: '+s.hata}
   catch(e){$('durum').textContent='Servis hatası: '+(e.context?.status??e.message)}
 });
+const aylar={tat:new Date(bugun()),is:new Date(bugun())};
+const secili={};let kayit={tat:{},is:{}};
+const renk=['#d62f3c','#f2c318','#2474d6','#26964a'];
+const iso=t=>new Date(t).toISOString().slice(0,10);
+const tablo={tat:'tat',is:'kazanc'};
+async function ay(ad){
+  const d=aylar[ad],y=d.getUTCFullYear(),m=d.getUTCMonth();
+  const {data,error}=await db.from(tablo[ad]).select().gte('gun',iso(Date.UTC(y,m,1))).lt('gun',iso(Date.UTC(y,m+1,1)));
+  if(error){$('hata').textContent='Yüklenemedi: '+error.message;return}
+  if(d!==aylar[ad])return;
+  kayit[ad]=Object.fromEntries(data.map(x=>[x.gun,x]));ciz2(ad);
+}
+function ciz2(ad){
+  const d=aylar[ad],y=d.getUTCFullYear(),m=d.getUTCMonth();
+  const dugme=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;return b};
+  const git=n=>()=>{aylar[ad]=new Date(Date.UTC(y,m+n,1));secili[ad]=null;kayit[ad]={};$('kform').hidden=true;ciz2(ad);ay(ad)};
+  const ust=document.createElement('div');ust.className='ust';
+  const b=document.createElement('b');b.textContent=d.toLocaleDateString('tr-TR',{timeZone:'UTC',month:'long',year:'numeric'});
+  ust.append(dugme('‹',git(-1)),b,dugme('›',git(1)));
+  const g=document.createElement('div');g.className='gunler';
+  ['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].forEach(x=>{const s=document.createElement('small');s.textContent=x;g.append(s)});
+  for(let i=(new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7;i;i--)g.append(document.createElement('span'));
+  for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
+    const t=iso(Date.UTC(y,m,n)),k=kayit[ad][t];
+    const x=dugme(n,()=>{secili[ad]=t;ciz2(ad);
+      if(ad==='is'){$('kform').hidden=false;$('kbas').textContent='Kazanç: '+yaz(Date.parse(t));$('tutar').value=kayit.is[t]?.tutar??''}
+      else $('tatsec').textContent=yaz(Date.parse(t))+' seçildi.'});
+    if(k&&ad==='tat'){x.style.background=renk[k.renk];x.style.color=k.renk===1?'#000':'#fff'}
+    if(k&&ad==='is')x.textContent=n+' ✓';
+    if(secili[ad]===t)x.style.outline='3px solid var(--yazi)';
+    g.append(x);
+  }
+  $(ad+'tak').replaceChildren(ust,g);
+  if(ad==='is'){const v=Object.values(kayit.is);
+    $('ozet').textContent=v.length+' gün işe gidildi, '+v.reduce((a,x)=>a+Number(x.tutar),0).toLocaleString('tr-TR')+' TL kazanç elde edildi.'}
+}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{
+  const gun=secili.tat;if(!gun){$('tatsec').textContent='Önce takvimden bir gün seç.';return}
+  const {error}=b.dataset.t===''?await db.from('tat').delete().eq('gun',gun):await db.from('tat').upsert({gun,renk:Number(b.dataset.t)});
+  bitti(error);
+});
+$('kform').onsubmit=async e=>{e.preventDefault();
+  const gun=secili.is,m=$('tutar').value.trim(),t=Number(m.replace(/\./g,'').replace(',','.'));
+  if(m&&!(t>0)){$('hata').textContent='Sadece rakam gir.';return}
+  const {error}=m?await db.from('kazanc').upsert({gun,tutar:t},{onConflict:'user_id,gun'}):await db.from('kazanc').delete().eq('gun',gun);
+  if(!error)$('kform').hidden=true;bitti(error)};
+let duzenlenen=null;
+async function ek(){
+  ay('tat');ay('is');
+  const {data,error}=await db.from('notlar').select().order('id',{ascending:false});
+  if(error){$('hata').textContent='Yüklenemedi: '+error.message;return}
+  $('nliste').replaceChildren(...data.map(n=>{
+    const li=satir(n.baslik+'\n'+n.metin,'notlar',n.id);li.firstChild.style.whiteSpace='pre-wrap';
+    const d=document.createElement('button');d.textContent='Düzenle';
+    d.onclick=()=>{duzenlenen=n.id;$('nbas').value=n.baslik;$('nmetin').value=n.metin;$('nbas').focus()};
+    li.lastChild.before(d);return li}));
+}
+$('nform').onsubmit=async e=>{e.preventDefault();
+  const k={baslik:$('nbas').value,metin:$('nmetin').value};
+  const {error}=duzenlenen?await db.from('notlar').update(k).eq('id',duzenlenen):await db.from('notlar').insert(k);
+  if(!error){duzenlenen=null;e.target.reset()}bitti(error)};
 function goster(oturum){$('giris').hidden=!!oturum;$('uyg').hidden=!oturum;if(oturum){yukle();hazirla()}}
 db.auth.getSession().then(({data})=>goster(data.session));
 $('giris').onsubmit=async e=>{e.preventDefault();
+  localStorage.setItem('hatirla',$('hatirla').checked?'1':'0');
   const {data,error}=await db.auth.signInWithPassword({email:$('eposta').value,password:$('sifre').value});
   if(error){$('hata').textContent='Giriş olmadı: '+error.message;return}
   $('hata').textContent='';goster(data.session)};
