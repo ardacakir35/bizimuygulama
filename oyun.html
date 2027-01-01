@@ -6,7 +6,8 @@ a{color:#ffa8bd}button,input{font:inherit;color:#fff;background:#362e58;border:1
 #tahta button:nth-child(3n){border-right:3px solid #ffa8bd}
 #tahta button:nth-child(n+19):nth-child(-n+27),#tahta button:nth-child(n+46):nth-child(-n+54){border-bottom:3px solid #ffa8bd}
 #tahta .sabit{background:#1c1830;font-weight:800}#tahta .yanlis{color:#ff7b7b}#tahta .sec{background:#8b5fbf}
-#rakam{display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem}li{text-align:left}</style></head><body>
+#rakam{display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem}ul{list-style:none;padding:0}li{width:fit-content;max-width:80%;margin:.4rem 0;padding:.5rem .9rem;border-radius:1.2rem;text-align:left}
+li.ben{margin-left:auto;background:#d6336c;border-bottom-right-radius:.2rem}li.o{background:#2474d6;border-bottom-left-radius:.2rem}</style></head><body>
 <p><a href="./">‹ Kalp'e dön</a></p><p id="hata" role="alert"></p>
 <p><button id="t1">Sudoku</button> <button id="t2">Kelime Zinciri</button></p>
 <section id="su"><h2>Ortak Sudoku</h2>
@@ -14,9 +15,9 @@ a{color:#ffa8bd}button,input{font:inherit;color:#fff;background:#362e58;border:1
 <p id="bilgi">Başlamak için Yeni oyun'a bas.</p><div id="tahta"></div><div id="rakam"></div>
 </section>
 <section id="ke" hidden><h2>Kelime Zinciri</h2>
-<p>Sırayla yazın: her kelime öncekinin son harfiyle başlar (ğ ile bitiyorsa g). Harf puanları toplanır.</p>
-<p id="sira"></p><form id="kf"><input id="kel" placeholder="Kelime" autocapitalize="off" required> <button>Gönder</button></form>
-<p id="skor"></p><ul id="zincir"></ul><button id="sifirla">Zinciri sıfırla</button></section>
+<p>300 puana ilk ulaşan turu kazanır. Sırayla yazın: her kelime öncekinin son harfiyle başlar (ğ ile bitiyorsa g). Harf puanları toplanır.</p>
+<p id="sira"></p><p id="uyari" role="alert"></p><form id="kf"><input id="kel" placeholder="Kelime" autocapitalize="off" required> <button>Gönder</button></form>
+<p id="skor"></p><ul id="zincir"></ul></section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -73,12 +74,21 @@ async function yukle(){
   if(oyun){const h=await db.from('hamle').select().eq('oyun',oyun.id);if(!hata(h.error))return;
     hamle=Object.fromEntries(h.data.map(x=>[x.hucre,x.sayi]));ciz()}
   const z=await db.from('kelime').select().order('id');if(!hata(z.error))return;
-  son=z.data[z.data.length-1];
-  $('sira').textContent=!son?'İlk kelimeyi yaz.':son.user_id===ben?'Sıra onda ⏳':'Sıra sende: "'+son.kelime+'" kelimesinden devam et.';
-  const t=f=>z.data.filter(f).reduce((s,x)=>s+x.puan,0);
-  $('skor').textContent='Sen: '+t(x=>x.user_id===ben)+' puan · O: '+t(x=>x.user_id!==ben)+' puan';
-  $('zincir').replaceChildren(...z.data.slice(-10).reverse().map(x=>{const l=document.createElement('li');l.textContent=(x.user_id===ben?'Sen: ':'O: ')+x.kelime+' (+'+x.puan+')';return l}));
+  let t={},turda=[],galip={ben:0,o:0};
+  for(const x of z.data){const k=x.user_id===ben?'ben':'o';turda.push(x);t[k]=(t[k]||0)+x.puan;
+    if(t[k]>=300){galip[k]++;t={};turda=[]}}
+  sonKim=z.data[z.data.length-1]?.user_id;tur=turda;son=turda[turda.length-1];
+  $('sira').textContent=sonKim===ben?'Sıra onda ⏳':son?'Sıra sende: "'+son.kelime+'" kelimesinden devam et.':'Yeni tur: ilk kelimeyi yaz.';
+  $('skor').textContent='Bu tur: Sen '+(t.ben||0)+'/300 · O '+(t.o||0)+'/300 — Genel skor: Sen '+galip.ben+' - '+galip.o+' O';
+  $('zincir').replaceChildren(...z.data.slice(-12).reverse().map(x=>{const l=document.createElement('li');l.className=x.user_id===ben?'ben':'o';l.textContent=x.kelime+' (+'+x.puan+')';return l}));
 }
+const sade=s=>s.trim().toLocaleLowerCase('tr').replace(/â/g,'a').replace(/î/g,'i').replace(/û/g,'u');
+let sozluk,tur=[],sonKim;
+async function sozlukYukle(){
+  for(const u of ['kelimeler.txt','https://cdn.jsdelivr.net/gh/CanNuhlar/Turkce-Kelime-Listesi@master/turkce_kelime_listesi.txt'])
+    try{const r=await fetch(u);if(!r.ok)continue;sozluk=new Set((await r.text()).split('\n').map(sade));return}catch(e){}
+}
+sozlukYukle();
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
   if(oyun&&b.dataset.ok!=='1'){b.dataset.ok='1';$('bilgi').textContent='Mevcut oyun silinecek. Emin olmak için tekrar bas.';return}
   b.dataset.ok='';sec=null;
@@ -90,14 +100,17 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
     const {error}=n==='Sil'?await db.from('hamle').delete().eq('oyun',oyun.id).eq('hucre',sec):await db.from('hamle').upsert({oyun:oyun.id,hucre:sec,sayi:n});
     if(hata(error))yukle()}});
 $('kf').onsubmit=async e=>{e.preventDefault();await yukle();
-  if(son&&son.user_id===ben){$('hata').textContent='Sıra onda.';return}
-  const k=$('kel').value.trim().toLocaleLowerCase('tr'),m=kontrol(k,son?.kelime);
-  if(m){$('hata').textContent=m;return}
+  const uyar=m=>$('uyari').textContent=m;
+  if(sonKim===ben)return uyar('Sıra onda.');
+  const k=sade($('kel').value),m=kontrol(k,son?.kelime);
+  if(m)return uyar(m);
+  if(!sozluk){sozlukYukle();return uyar('Kelime listesi yüklenemedi, biraz sonra tekrar dene.')}
+  if(!sozluk.has(k))return uyar('Bu kelime sözlükte yok.');
+  if(tur.some(x=>x.kelime===k))return uyar('Bu turda bu kelime kullanıldı.');
   const {error}=await db.from('kelime').insert({kelime:k,puan:[...k].reduce((s,c)=>s+puan[c],0)});
-  if(error?.code==='23505'){$('hata').textContent='Bu kelime kullanıldı.';return}
-  if(hata(error)){e.target.reset();yukle()}};
-$('sifirla').onclick=async e=>{if(e.target.textContent!=='Emin misin?'){e.target.textContent='Emin misin?';return}
-  e.target.textContent='Zinciri sıfırla';const {error}=await db.from('kelime').delete().gt('id',0);if(hata(error))yukle()};
+  if(!hata(error))return;
+  uyar('');e.target.reset();yukle();
+  db.functions.invoke('bright-processor',{body:{olay:'sira'}}).catch(()=>{})};
 [['t1','su'],['t2','ke']].forEach(([t,s])=>$(t).onclick=()=>{$('su').hidden=s!=='su';$('ke').hidden=s!=='ke';$('hata').textContent=''});
 db.auth.getSession().then(({data})=>{
   if(!data.session){$('hata').textContent='Önce Kalp ana sayfasında giriş yap.';return}
