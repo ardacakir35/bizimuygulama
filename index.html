@@ -26,7 +26,7 @@ button,input{font:inherit;color:inherit;border-radius:1rem;border:2px solid var(
 button{font-weight:700;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--tilki)}
 .duygu{display:grid;gap:.6rem}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:1.25rem}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-top:1.25rem}
 [aria-pressed=true]{background:var(--yazi);color:var(--bg)}
 form{display:grid;gap:.5rem}input{width:100%;min-width:0}
 ul{list-style:none;padding:0;text-align:left}
@@ -34,6 +34,14 @@ li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;margi
 #durum{min-height:3rem}
 [hidden]{display:none!important}
 label{display:block}
+select{font:inherit;color:inherit;background:var(--kart);border:2px solid var(--cizgi);border-radius:1rem;padding:.75rem}
+#posta{position:fixed;left:.75rem;top:calc(env(safe-area-inset-top,0px) + .5rem);padding:.3rem .55rem;z-index:7}
+#rozet{position:absolute;top:-.4rem;right:-.4rem;background:#ff2d2d;color:#fff;border-radius:1rem;padding:0 .4rem;font-size:.75rem}
+#panel{position:fixed;inset:0;z-index:6;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 4rem) 1rem 2rem}
+.izlendi{position:relative;display:inline-block}
+.izlendi::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cpath fill='%23ff4d6d' d='M6 9C-3 3 3-2 6 2.5C9-2 15 3 6 9Z'/%3E%3C/svg%3E") repeat-x left center}
+.puanlar{width:100%;display:flex;flex-wrap:wrap;gap:.25rem}.puanlar button{padding:.3rem .6rem}
+#ozel_gun{white-space:pre-line}
 #izin{position:fixed;right:.75rem;top:calc(env(safe-area-inset-top,0px) + .5rem);padding:.3rem .55rem;z-index:5}
 #izin.kapali::after{content:"";position:absolute;left:8%;right:8%;top:45%;height:4px;background:#ff2d2d;transform:rotate(-45deg)}
 textarea{font:inherit;color:inherit;background:var(--kart);border:2px solid var(--cizgi);border-radius:1rem;padding:.75rem}
@@ -55,23 +63,25 @@ nav button{padding:.6rem 0}
 <label><input type="checkbox" id="hatirla" checked style="width:auto"> Beni hatırla</label><button>Giriş yap</button></form>
 <p id="hata" role="alert"></p>
 <div id="uyg" hidden>
+<button id="posta" aria-label="Bildirim geçmişi">📬<b id="rozet" hidden></b></button>
+<div id="panel" hidden><p><button id="temizle">🗑️ Tümünü temizle</button> <button id="kapat">Kapat</button></p><ul id="gecmis"></ul></div>
 <button id="izin" class="kapali" aria-label="Bildirimler">🔔</button>
-<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button><button id="s4" aria-pressed="false">Tat</button><button id="s5" aria-pressed="false">İş</button><button id="s6" aria-pressed="false">Anılar</button></nav>
+<nav><button id="s1" aria-pressed="true">Biz</button><button id="s2" aria-pressed="false">Notlar</button><button id="s3" aria-pressed="false">Regl</button><button id="s4" aria-pressed="false">Tat</button><button id="s5" aria-pressed="false">İş</button><button id="s6" aria-pressed="false">Anılar</button><button id="s7" aria-pressed="false">İzle</button></nav>
 
 <section id="biz">
 <p><a href="oyun.html" style="color:inherit;font-weight:700">🎮 Oyunlar</a></p>
 <div class="cift"><span>🐷</span><div><div class="sayi" id="gun"></div>gündür birlikteyiz</div><span>🦊</span></div>
-<p class="kart" id="ozel_gun"></p>
+<p class="kart" id="ozel_gun"></p><div id="gecmiste"></div>
 <h2>Ona haber ver</h2>
 <div class="duygu">
 <button>🥺 Küstüm</button>
 <button>❤️ Seni seviyorum</button>
 <button>🫂 İlgiye ihtiyacım var</button>
 <button>😠 Sana kızgınım</button>
+<button data-tip="6">🥹 Seni özledim</button>
 </div>
 <p id="durum" role="status"></p>
 <div id="cevaplar" hidden><h2>Cevap ver</h2><button data-c="4">🌹 Gönlünü alıyorum</button> <button data-c="5">🗣️ Konuşalım mı?</button></div>
-<h2>Bildirim geçmişi</h2><ul id="gecmis"></ul>
 <h2>Sayfa rengi</h2>
 <div class="renkler">
 <button data-r="#ffdfe5">🌸 Pembe</button>
@@ -113,7 +123,12 @@ nav button{padding:.6rem 0}
 <p class="kart" id="ozet"></p></section>
 <section id="anilar" hidden><h2>İstek listesi</h2>
 <form id="iform"><input id="imetin" placeholder="Hediye ya da gitmek istediğin yer" required><button>Ekle</button></form><ul id="iliste"></ul>
-<h2>Anı köşesi</h2><form id="aform"><input id="foto" type="file" accept="image/*" required><input id="anot" placeholder="Kısa not"><button id="abtn">Anıyı kaydet</button></form><div id="album"></div></section>
+<h2>Anı takvimi</h2><div id="anitak"></div><p id="anisec">Fotoğraf için bir gün seç.</p>
+<form id="aform" hidden><input id="foto" type="file" accept="image/*" required><input id="anot" placeholder="Açıklama"><button id="abtn">Anıyı kaydet</button></form><div id="album"></div></section>
+<section id="izle" hidden><h2>İzleneceklerimiz</h2>
+<form id="zform"><select id="ztur"><option value="film">🎬 Film</option><option value="dizi">📺 Dizi</option></select><input id="zad" placeholder="Adı" required><button>Ekle</button></form>
+<p><button id="rastgele">🎲 Bu akşam ne izlesek?</button></p><p id="oneri"></p>
+<h2>🎬 Filmler</h2><ul id="film"></ul><h2>📺 Diziler</h2><ul id="dizi"></ul></section>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -142,7 +157,7 @@ const db=supabase.createClient('https://gvgwlahzhhovrxqplxpb.supabase.co','sb_pu
   getItem:k=>localStorage.getItem(k)??sessionStorage.getItem(k),
   setItem:(k,v)=>(localStorage.getItem('hatirla')==='0'?sessionStorage:localStorage).setItem(k,v),
   removeItem:k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)}}}});
-const bolum=['biz','notlar','regl','tat','is','anilar'];
+const bolum=['biz','notlar','regl','tat','is','anilar','izle'];
 bolum.forEach((id,n)=>$('s'+(n+1)).onclick=()=>{bolum.forEach((b,i)=>{$(b).hidden=i!==n;$('s'+(i+1)).setAttribute('aria-pressed',i===n)});yukle()});
 const gunMs=864e5;
 const yaz=t=>new Date(t).toLocaleDateString('tr-TR',{timeZone:'UTC',day:'numeric',month:'long'});
@@ -177,6 +192,7 @@ async function yukle(){
 }
 $('form').onsubmit=async e=>{e.preventDefault();
   const {error}=await db.from('planlar').insert({ad:$('ad').value,tarih:$('tarih').value});
+  if(!error)haber($('ad').value);
   if(!error)e.target.reset();bitti(error)};
 $('rform').onsubmit=async e=>{e.preventDefault();
   const k={baslangic:$('bas').value};if($('bit').value)k.bitis=$('bit').value;
@@ -211,14 +227,14 @@ $('izin').onclick=async()=>{
 };
 document.querySelectorAll('.duygu button').forEach((b,tip)=>b.onclick=async()=>{
   $('durum').textContent='Gönderiliyor…';
-  try{const s=await cagir({tip});$('durum').textContent=s.giden?'Gönderildi 💌':s.alici===0?'Karşı hesabın kayıtlı telefonu yok.':'Hata: '+s.hata}
+  try{const s=await cagir({tip:Number(b.dataset.tip??tip)});$('durum').textContent=s.giden?'Gönderildi 💌':s.alici===0?'Karşı hesabın kayıtlı telefonu yok.':'Hata: '+s.hata}
   catch(e){$('durum').textContent='Servis hatası: '+(e.context?.status??e.message)}
 });
-const aylar={tat:new Date(bugun()),is:new Date(bugun())};
-const secili={};let kayit={tat:{},is:{}};
+const aylar={ani:new Date(bugun()),tat:new Date(bugun()),is:new Date(bugun())};
+const secili={};let kayit={tat:{},is:{},ani:{}};
 const renk=['#d62f3c','#f2c318','#2474d6','#ff5fa2'];
 const iso=t=>new Date(t).toISOString().slice(0,10);
-const tablo={tat:'tat',is:'kazanc'};
+const tablo={tat:'tat',is:'kazanc',ani:'ani'};
 async function ay(ad){
   const d=aylar[ad],y=d.getUTCFullYear(),m=d.getUTCMonth();
   const {data,error}=await db.from(tablo[ad]).select().gte('gun',iso(Date.UTC(y,m,1))).lt('gun',iso(Date.UTC(y,m+1,1)));
@@ -229,7 +245,7 @@ async function ay(ad){
 function ciz2(ad){
   const d=aylar[ad],y=d.getUTCFullYear(),m=d.getUTCMonth();
   const dugme=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;return b};
-  const git=n=>()=>{aylar[ad]=new Date(Date.UTC(y,m+n,1));secili[ad]=null;kayit[ad]={};$('kform').hidden=true;ciz2(ad);ay(ad)};
+  const git=n=>()=>{aylar[ad]=new Date(Date.UTC(y,m+n,1));secili[ad]=null;kayit[ad]={};$('kform').hidden=true;if(ad==='ani')fotolar();ciz2(ad);ay(ad)};
   const ust=document.createElement('div');ust.className='ust';
   const b=document.createElement('b');b.textContent=d.toLocaleDateString('tr-TR',{timeZone:'UTC',month:'long',year:'numeric'});
   ust.append(dugme('‹',git(-1)),b,dugme('›',git(1)));
@@ -240,7 +256,9 @@ function ciz2(ad){
     const t=iso(Date.UTC(y,m,n)),k=kayit[ad][t];
     const x=dugme(n,()=>{secili[ad]=t;ciz2(ad);
       if(ad==='is'){$('kform').hidden=false;$('kbas').textContent='Kazanç: '+yaz(Date.parse(t));$('tutar').value=kayit.is[t]?.tutar??''}
+      else if(ad==='ani')fotolar();
       else $('tatsec').textContent=yaz(Date.parse(t))+' seçildi.'});
+    if(k&&ad==='ani')x.textContent=n+'📷';
     if(k&&ad==='tat'){x.style.background=renk[k.renk];x.style.color=k.renk===1?'#000':'#fff'}
     if(k&&ad==='is'){x.textContent=n+' ✓';x.style.background='#26964a';x.style.color='#fff'}
     if(secili[ad]===t)x.style.outline='3px solid var(--yazi)';
@@ -275,24 +293,27 @@ async function ek(){
 $('nform').onsubmit=async e=>{e.preventDefault();
   const k={baslik:$('nbas').value,metin:$('nmetin').value};
   const {error}=duzenlenen?await db.from('notlar').update(k).eq('id',duzenlenen):await db.from('notlar').insert(k);
+  if(!error&&!duzenlenen)haber(k.baslik);
   if(!error){duzenlenen=null;e.target.reset()}bitti(error)};
 async function ek2(){
   const ben=(await db.auth.getSession()).data.session.user.id;
-  const gun=fark,sonraki=[[Date.UTC(2027,0,29),'6. ayımız'],[Date.UTC(2027,1,14),'200. günümüz ve Sevgililer Günü'],[Date.UTC(2027,6,29),'1. yılımız']].find(x=>x[0]>=bugun());
-  $('ozel_gun').textContent=sonraki?'🎉 '+sonraki[1]+': '+((sonraki[0]-bugun())/gunMs||'bugün')+((sonraki[0]-bugun())?' gün kaldı':''):'🎉 '+gun+' gün';
-  const g=await db.from('gecmis').select().order('id',{ascending:false}).limit(20);
-  if(g.error)return bitti(g.error);
-  $('gecmis').replaceChildren(...g.data.map(x=>{const l=document.createElement('li');l.className='kart';
-    l.textContent=(x.kimden===ben?'Sen: ':x.kimden?'O: ':'⏰ ')+x.metin+(x.zaman?' · '+new Date(x.zaman).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');return l}));
-  const son=g.data.find(x=>x.kimden);
-  $('cevaplar').hidden=!(son&&son.kimden!==ben&&/küstüm|kızgınım/.test(son.metin));
+  const ayGunu=n=>Date.UTC(2026,6+n,Math.min(29,new Date(Date.UTC(2026,7+n,0)).getUTCDate()));
+  let n=1;while(ayGunu(n)<bugun())n++;
+  const kal=(kime,t,ne)=>{const k=(t-bugun())/gunMs;return k?kime+' '+k+' gün kaldı':'Bugün '+ne+'! 🎉'};
+  const ayS=i=>kal(i%12?i+'. ayımıza':i/12+'. yılımıza',ayGunu(i),i%12?i+'. ayımız':i/12+'. yılımız');
+  const dogum=(ay,g)=>{const y=new Date(bugun()).getUTCFullYear(),t=Date.UTC(y,ay-1,g);return t<bugun()?Date.UTC(y+1,ay-1,g):t};
+  const yuz=Math.max(1,Math.ceil(fark/100))*100;
+  $('ozel_gun').textContent=['💞 '+ayS(n),    '✨ '+kal(yuz+'. günümüze',Date.UTC(2026,6,29)+yuz*gunMs,yuz+'. günümüz'),
+    '🎂 '+kal("Seda'nın doğum gününe",dogum(3,16),"Seda'nın doğum günü"),
+    '🎂 '+kal("Arda'nın doğum gününe",dogum(7,4),"Arda'nın doğum günü")].join('\n');
+  await gecmisYukle();
+  await izleYukle();
   const i=await db.from('istek').select().order('id');if(i.error)return bitti(i.error);
   $('iliste').replaceChildren(...i.data.map(x=>satir((x.user_id===ben?'Ben: ':'O: ')+x.metin,'istek',x.id)));
-  const a=await db.from('ani').select().order('id',{ascending:false});if(a.error)return bitti(a.error);
-  const u=a.data.length?(await db.storage.from('ani').createSignedUrls(a.data.map(x=>x.yol),3600)).data:[];
-  $('album').replaceChildren(...a.data.map((x,n)=>{const d=document.createElement('div');d.className='kart';
-    const r=document.createElement('img');r.src=u[n]?.signedUrl||'';r.alt=x.metin;r.style.maxWidth='100%';
-    const s=satir(x.metin||'Anımız','ani',x.id);d.append(r,s);return d}));
+  ay('ani');fotolar();
+  const a=await db.from('ani').select();if(a.error)return bitti(a.error);
+  const eski=a.data.filter(x=>x.gun&&x.gun.slice(8)===iso(bugun()).slice(8)&&x.gun<iso(bugun())).sort((p,q)=>q.gun.localeCompare(p.gun))[0];
+  if(eski){const k=await kart(eski,false);k.prepend('📸 Geçmişte bugün: '+yaz(Date.parse(eski.gun)));$('gecmiste').replaceChildren(k)}else $('gecmiste').replaceChildren();
 }
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{
   try{await cagir({tip:Number(b.dataset.c)});$('durum').textContent='Gönderildi 💌';yukle()}catch(e){$('durum').textContent='Gönderilemedi.'}});
@@ -303,10 +324,61 @@ $('aform').onsubmit=async e=>{e.preventDefault();$('abtn').disabled=true;
     const c=document.createElement('canvas');c.width=r.width*o;c.height=r.height*o;c.getContext('2d').drawImage(r,0,0,c.width,c.height);
     const blob=await new Promise(f=>c.toBlob(f,'image/jpeg',.8)),yol=Date.now()+'.jpg';
     let s=await db.storage.from('ani').upload(yol,blob);if(s.error)throw s.error;
-    s=await db.from('ani').insert({yol,metin:$('anot').value});if(s.error)throw s.error;
+    s=await db.from('ani').insert({yol,gun:secili.ani,metin:$('anot').value});if(s.error)throw s.error;
     e.target.reset();bitti();
   }catch(x){bitti(x)}
   $('abtn').disabled=false};
+const haber=baslik=>cagir({olay:'not',baslik}).catch(()=>{});
+async function kart(x,silinir){
+  const u=(await db.storage.from('ani').createSignedUrls([x.yol],3600)).data;
+  const d=document.createElement('div');d.className='kart';
+  const r=document.createElement('img');r.src=u?.[0]?.signedUrl||'';r.alt=x.metin||'Anı';r.style.maxWidth='100%';
+  const p=document.createElement('p');p.textContent=x.metin||'';d.append(r,p);
+  if(silinir)d.append(satir('Bu anı','ani',x.id));return d;
+}
+async function fotolar(){
+  const gun=secili.ani;$('aform').hidden=!gun;
+  $('anisec').textContent=gun?yaz(Date.parse(gun)):'Fotoğraf için bir gün seç.';
+  if(!gun){$('album').replaceChildren();return}
+  const a=await db.from('ani').select().eq('gun',gun).order('id');if(a.error)return bitti(a.error);
+  const k=await Promise.all(a.data.map(x=>kart(x,true)));if(gun===secili.ani)$('album').replaceChildren(...k);
+}
+let enSon=0;
+async function gecmisYukle(){
+  const ben=(await db.auth.getSession()).data.session?.user.id;if(!ben)return;
+  const g=await db.from('gecmis').select().order('id',{ascending:false}).limit(30);if(g.error)return;
+  const temiz=Number(localStorage.getItem('temiz')||0),gor=Number(localStorage.getItem('gor')||0);
+  enSon=Math.max(0,...g.data.map(x=>x.id));
+  const liste=g.data.filter(x=>x.id>temiz);
+  const yeni=liste.filter(x=>x.id>gor&&x.kimden!==ben).length;
+  $('rozet').hidden=!yeni||!$('panel').hidden;$('rozet').textContent=yeni;
+  $('gecmis').replaceChildren(...liste.map(x=>{const l=document.createElement('li');l.className='kart';
+    l.textContent=(x.kimden===ben?'Sen: ':x.kimden?'O: ':'⏰ ')+x.metin+(x.zaman?' · '+new Date(x.zaman).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'');return l}));
+  if(!liste.length)$('gecmis').textContent='Bildirim yok.';
+  const son=g.data.find(x=>x.kimden&&!/^(📝|🎲)/u.test(x.metin));
+  $('cevaplar').hidden=!(son&&son.kimden!==ben&&/küstüm|kızgınım/.test(son.metin));
+}
+$('posta').onclick=()=>{$('panel').hidden=!$('panel').hidden;localStorage.setItem('gor',enSon);$('rozet').hidden=true};
+$('kapat').onclick=()=>$('panel').hidden=true;
+$('temizle').onclick=()=>{localStorage.setItem('temiz',enSon);gecmisYukle()};
+setInterval(()=>{if(!$('uyg').hidden&&!document.hidden)gecmisYukle()},15000);
+let izlenecek=[];
+const izleGuncelle=async(id,v)=>{const {error}=await db.from('izle').update(v).eq('id',id);bitti(error)};
+async function izleYukle(){
+  const r=await db.from('izle').select().order('id');if(r.error)return bitti(r.error);
+  izlenecek=r.data;
+  for(const tur of ['film','dizi'])$(tur).replaceChildren(...r.data.filter(x=>x.tur===tur).map(x=>{
+    const li=satir(x.ad,'izle',x.id),s=li.firstChild;li.style.flexWrap='wrap';
+    if(x.izlendi)s.className='izlendi';
+    const b=document.createElement('button');b.textContent=x.izlendi?'↩️':'✔️ İzledik';
+    b.onclick=()=>izleGuncelle(x.id,{izlendi:!x.izlendi,puan:null});li.lastChild.before(b);
+    if(x.puan){const p=document.createElement('button');p.textContent='⭐ '+x.puan+'/10';p.onclick=()=>izleGuncelle(x.id,{puan:null});li.lastChild.before(p)}
+    else if(x.izlendi){const d=document.createElement('div');d.className='puanlar';d.append('Kaç puan?');
+      for(let n=1;n<=10;n++){const p=document.createElement('button');p.textContent=n;p.onclick=()=>izleGuncelle(x.id,{puan:n});d.append(p)}li.append(d)}
+    return li}));
+}
+$('zform').onsubmit=async e=>{e.preventDefault();const {error}=await db.from('izle').insert({tur:$('ztur').value,ad:$('zad').value,izlendi:false});if(!error)$('zad').value='';bitti(error)};
+$('rastgele').onclick=()=>{const k=izlenecek.filter(x=>!x.izlendi);$('oneri').textContent=k.length?'🍿 '+k[Math.floor(Math.random()*k.length)].ad:'İzlenmemiş bir şey yok, listeye ekleyin.'};
 function goster(oturum){$('giris').hidden=!!oturum;$('uyg').hidden=!oturum;if(oturum){yukle();hazirla()}}
 db.auth.getSession().then(({data})=>goster(data.session));
 $('giris').onsubmit=async e=>{e.preventDefault();
